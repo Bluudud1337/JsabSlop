@@ -10,14 +10,19 @@
 .death-card{position:relative;width:min(100%,760px);min-height:min(94%,900px);padding:clamp(16px,3vw,34px);background:#eee5d6;border:12px double #52666a;box-shadow:inset 0 0 0 3px #b5a994,0 8px 25px #342b2355;color:#292b2d;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;font-family:Georgia,serif}
 .death-card:before{content:'';position:absolute;inset:8px;border:1px solid #8d9a94;pointer-events:none}
 .death-scene{position:relative;width:100%;height:52%;min-height:190px;max-height:420px}
-.death-moon{position:absolute;width:min(44%,260px);aspect-ratio:1;border:2px solid #282a27;border-radius:50%;background:#99967d;top:0;left:50%;transform:translateX(-50%);box-shadow:inset 0 0 28px #5d5b4c55}
+.death-moon{position:absolute;width:min(44%,260px);aspect-ratio:1;border:2px solid #282a27;border-radius:50%;background:#99967d;top:0;left:50%;transform:translateX(-50%);box-shadow:inset 0 0 28px #5d5b4c55;overflow:hidden}
+.death-face{position:absolute;inset:0}.death-hat{position:absolute;left:31%;top:16%;width:38%;height:19%;background:#27202b;border-radius:8px 8px 2px 2px;box-shadow:0 10px 0 -4px #b63b4c}.death-hat:after{content:'';position:absolute;left:-20%;bottom:-8px;width:140%;height:8px;background:#27202b;border-radius:50%}
+.death-head{position:absolute;left:25%;top:32%;width:50%;height:48%;background:#ead5ad;border:3px solid #292a27;border-radius:46% 46% 42% 42%}
+.death-eye{position:absolute;top:34%;width:8%;height:15%;background:#292027;border-radius:50%}.death-eye.left{left:27%}.death-eye.right{right:27%}
+.death-brow{position:absolute;top:25%;width:19%;height:4px;background:#292027}.death-brow.left{left:18%;transform:rotate(-12deg)}.death-brow.right{right:18%;transform:rotate(12deg)}
+.death-moustache{position:absolute;left:29%;top:62%;width:42%;height:14%;border-bottom:5px solid #30202a;border-radius:0 0 50% 50%}.death-mouth{position:absolute;left:40%;top:72%;width:20%;height:10%;border-bottom:3px solid #8d3e40}
 .death-platform{position:absolute;left:5%;right:5%;bottom:12%;height:15px;border-top:4px double #292a28;border-bottom:4px double #292a28;border-radius:50%;}
 .death-platform:before,.death-platform:after{content:'';position:absolute;bottom:9px;width:7px;height:46px;border-left:3px solid #292a28}
 .death-platform:before{left:28%}.death-platform:after{right:28%}
-.death-runner{position:absolute;right:13%;bottom:calc(12% + 13px);width:32px;height:45px;background:#bd351b;border-radius:45% 35% 20% 35%;transform:rotate(-15deg);box-shadow:9px 13px 0 -5px #bd351b,-8px 15px 0 -5px #bd351b}
+.death-runner{position:absolute;bottom:calc(12% + 13px);width:32px;height:45px;background:#bd351b;border-radius:45% 35% 20% 35%;transform:rotate(-15deg);box-shadow:9px 13px 0 -5px #bd351b,-8px 15px 0 -5px #bd351b}
 .death-flag{position:absolute;right:9%;bottom:calc(12% + 12px);height:72px;border-left:3px solid #292a28}
 .death-flag:after{content:'';position:absolute;top:5px;left:1px;border-top:12px solid transparent;border-bottom:12px solid transparent;border-left:42px solid #a8c6c5}
-.death-quote{font-size:clamp(12px,2vw,17px);font-style:italic;margin:8px 0 14px;max-width:90%;color:#51483c}
+.death-quote{font-size:clamp(15px,2.3vw,21px);font-style:italic;font-weight:bold;margin:8px 0 2px;max-width:90%;color:#292b2d;line-height:1.35}.death-speaker{font:bold 10px 'DM Mono',monospace;letter-spacing:3px;color:#9c351f;margin:0 0 10px}
 .death-actions{display:flex;flex-direction:column;gap:5px;margin:4px 0 14px}
 .death-actions button{background:none!important;border:0!important;box-shadow:none!important;padding:2px 8px!important;margin:0!important;color:#282b2e!important;font:bold clamp(22px,4vw,39px) Arial,sans-serif!important;letter-spacing:1px!important;text-shadow:1px 2px #aaa!important}
 .death-actions button:first-child{color:#b73319!important}.death-actions button:hover{transform:scale(1.05)!important}
@@ -28,9 +33,9 @@
 <body><div class="wrap"><div class="game">
 <div class="top"><b>THE LAST CALL</b><span>AN ARCADE//VAULT ORIGINAL</span><span id="phaseLabel">ACT I · THE SHOW</span></div>
 <canvas id="c" width="960" height="540" aria-label="Boss fight game"></canvas>
-<div class="help"><span><strong>MOVE</strong> WASD / ARROWS &nbsp; <strong>SHOOT</strong> J / Z &nbsp; <strong>PARRY</strong> X / K</span><span><strong>DASH</strong> SHIFT &nbsp; <strong>PAUSE</strong> P</span></div>
-<div class="mobile"><button data-key="left">◀</button><button data-key="right">▶</button><button data-key="jump">JUMP</button><button data-key="shoot">SHOOT</button><button data-key="parry">PARRY</button></div>
-<div id="overlay" class="overlay"><div class="panel"><div class="eyebrow">A THREE-ACT SHOWDOWN</div><h1>THE LAST CALL</h1><p>The curtain rises. Face Mr. Marquee, a vaudeville showman with a very short temper.<br><br>Move, fire, dodge, and parry pink attacks. A successful pink-shot parry refills your super meter. Survive all three acts.</p><button id="start">TAKE THE STAGE</button><p style="font-size:10px">WASD / ARROWS · J TO SHOOT · X TO PARRY-JUMP · SHIFT TO DASH</p></div></div>
+<div class="help"><span><strong>MOVE</strong> WASD / ARROWS &nbsp; <strong>SHOOT</strong> J / Z &nbsp; <strong>JUMP / PARRY</strong> SPACE</span><span><strong>DASH</strong> SHIFT &nbsp; <strong>PAUSE</strong> P</span></div>
+<div class="mobile"><button data-key="left">◀</button><button data-key="right">▶</button><button data-key="jump">JUMP</button><button data-key="shoot">SHOOT</button><button data-key="parry">JUMP AGAIN</button></div>
+<div id="overlay" class="overlay"><div class="panel"><div class="eyebrow">A THREE-ACT SHOWDOWN</div><h1>THE LAST CALL</h1><p>The curtain rises. Face Mr. Marquee, a vaudeville showman with a very short temper.<br><br>Move and fire. Jump again while touching a pink attack to parry-bounce upward and build your super meter. Survive all three acts.</p><button id="start">TAKE THE STAGE</button><p style="font-size:10px">WASD / ARROWS · J TO SHOOT · SPACE TO JUMP / PARRY · SHIFT TO DASH</p></div></div>
 </div></div>
 <script>
 (()=>{
@@ -51,27 +56,32 @@ function burst(x,y,color,n=12){for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),s=ra
 function damage(){if(player.invuln>0||player.dash>0)return;playerHp--;player.invuln=95;shake=13;flash=8;burst(player.x,player.y,'#fff0ce',20);if(playerHp<=0){state='dead';showEnd(false)}}
 function showEnd(win){
  overlay.className='overlay'+(win?'':' death-overlay');
- if(win){
-  overlay.innerHTML='<div class="panel"><div class="eyebrow">THE HOUSE IS YOURS</div><h1>CURTAIN CALL!</h1><p>Mr. Marquee has left the building. The crowd is on its feet.<br>FINAL SCORE: '+score+'</p><button id="again">PLAY AGAIN</button></div>';
-  document.getElementById('again').onclick=reset;
-  return;
- }
- const deathQuotes=['“I warned you, darling. The final act is always the worst.”','“The house lights are out. And so is your luck!”','“A standing ovation? You can barely stand!”','“That is what happens when you miss your cue!”','“No encore for you. Good night!”'];
- const line=deathQuotes[Math.floor(Math.random()*deathQuotes.length)];
- overlay.innerHTML='<div class="death-card"><div class="death-scene"><div class="death-moon"></div><div class="death-platform"></div><div class="death-runner"></div><div class="death-flag"></div></div><div class="death-quote">'+line+'</div><div class="death-actions"><button id="again">RETRY</button><button id="map">EXIT TO MAP</button><button id="quit">QUIT GAME</button></div><div class="death-footer"><span>© 1930, MDHR, INC., Death</span><span>ARCADE//VAULT</span></div></div>';
+ if(win){overlay.innerHTML='<div class="panel"><div class="eyebrow">THE HOUSE IS YOURS</div><h1>CURTAIN CALL!</h1><p>Mr. Marquee has left the building. FINAL SCORE: '+score+'</p><button id="again">PLAY AGAIN</button></div>';document.getElementById('again').onclick=reset;return}
+ const deathQuotes=['“Places, everyone! I told you this show would be the death of you!”','“Intermission is over, darling. You were never making it to the finale!”','“And that, my friend, is how you take a final bow!”'];
+ const line=deathQuotes[Math.min(phase-1,2)];
+ const progress=clamp(((phase-1)+(100-bossHp)/100)/3,0,1);
+ const marker=Math.round(progress*90);
+ overlay.innerHTML='<div class="death-card"><div class="death-scene"><div class="death-moon"><div class="death-face"><div class="death-hat"></div><div class="death-head"><i class="death-brow left"></i><i class="death-brow right"></i><i class="death-eye left"></i><i class="death-eye right"></i><i class="death-moustache"></i><i class="death-mouth"></i></div></div></div><div class="death-platform"></div><div class="death-runner" style="left:calc(5% + '+marker+'%)"></div><div class="death-flag"></div></div><div class="death-quote">'+line+'</div><div class="death-speaker">— MR. MARQUEE</div><div class="death-actions"><button id="again">RETRY</button><button id="map">EXIT TO MAP</button><button id="quit">QUIT GAME</button></div><div class="death-footer"><span>© 1930, MDHR, INC., Death</span><span>ARCADE//VAULT</span></div></div>';
  document.getElementById('again').onclick=reset;
  document.getElementById('map').onclick=()=>{if(window.parent!==window)window.parent.postMessage({type:'arcade-vault-exit'},'*');else location.href='../../index.html'};
  document.getElementById('quit').onclick=()=>{state='title';overlay.className='overlay';overlay.innerHTML='<div class="panel"><div class="eyebrow">THE CURTAIN HAS FALLEN</div><h1>THE LAST CALL</h1><p>Final score: '+score+'</p><button id="returnTitle">RETURN TO TITLE</button></div>';document.getElementById('returnTitle').onclick=()=>location.reload()};
 }
 function nextPhase(){phase++;if(phase>3){state='win';showEnd(true);return}bossHp=100;phaseTransition=100;bullets.length=0;enemyShots.length=0;phaseLabel.textContent=['','ACT I · THE SHOW','ACT II · INTERMISSION','ACT III · FINALE'][phase];}
 function shoot(){if(shotCD>0)return;shotCD=10;bullets.push({x:player.x+player.face*22,y:player.y-12,vx:player.face*11,life:90});}
-function parry(){if(parryCD>0)return;player.parry=13;parryCD=28;player.vy=-12;player.ground=false;burst(player.x+player.face*26,player.y-8,'#ff79cf',8)}
+function tryParry(){
+ if(state!=='play'||parryCD>0)return false;
+ const target=enemyShots.find(b=>b.kind==='pink'&&Math.hypot(b.x-player.x,b.y-(player.y-12))<b.r+27);
+ if(!target)return false;
+ enemyShots.splice(enemyShots.indexOf(target),1);player.parry=18;parryCD=12;player.vy=-14;player.ground=false;
+ superMeter=clamp(superMeter+25,0,100);score+=250;burst(target.x,target.y,'#ff83db',18);burst(player.x,player.y-18,'#ff79cf',8);return true;
+}
+function jumpPress(){if(tryParry())return;if(player.ground){player.vy=-12;player.ground=false}}
 function dash(){if(dashCD>0)return;player.dash=12;dashCD=68;player.invuln=Math.max(player.invuln,14);player.vx=player.face*12}
 function update(){
  if(state!=='play')return;frame++;if(shotCD>0)shotCD--;if(parryCD>0)parryCD--;if(dashCD>0)dashCD--;if(player.invuln>0)player.invuln--;if(player.parry>0)player.parry--;if(player.dash>0)player.dash--;if(quoteTimer>0)quoteTimer--;if(shake>0)shake*=.82;if(flash>0)flash--;
  let left=keys.ArrowLeft||keys.KeyA,right=keys.ArrowRight||keys.KeyD,up=keys.ArrowUp||keys.KeyW;
  if(player.dash<=0){player.vx=(right?4.2:0)-(left?4.2:0);if(player.vx)player.face=Math.sign(player.vx)}else player.vx=player.face*12;
- if((keys.Space||up)&&player.ground){player.vy=-12;player.ground=false}
+
  player.vy+=.52;player.x+=player.vx;player.y+=player.vy;player.x=clamp(player.x,35,925);
  if(player.y>444){player.y=444;player.vy=0;player.ground=true}
  if(keys.KeyJ||keys.KeyZ)shoot();
@@ -86,13 +96,12 @@ function update(){
  }
  for(let i=bullets.length-1;i>=0;i--){let b=bullets[i];b.x+=b.vx;b.life--;if(Math.hypot(b.x-bossX,b.y-bossY)<70){bossHp-=phase===3?1.25:1;score+=10;burst(b.x,b.y,'#ffe5a5',2);bullets.splice(i,1);if(bossHp<=0){nextPhase();break}}else if(b.life<=0||b.x<0||b.x>W)bullets.splice(i,1)}
  for(let i=enemyShots.length-1;i>=0;i--){let b=enemyShots[i];b.x+=b.vx;b.y+=b.vy;b.life--;let d=Math.hypot(b.x-player.x,b.y-(player.y-12));
-  if(d<28&&player.parry>0&&b.kind==='pink'){superMeter=clamp(superMeter+25,0,100);score+=250;burst(b.x,b.y,'#ff83db',16);enemyShots.splice(i,1);continue}
   if(d<23&&player.dash<=0){damage();enemyShots.splice(i,1);continue}
   if(b.life<=0||b.x<-40||b.x>W+40||b.y>H+40)enemyShots.splice(i,1)
  }
  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.08;p.life--;if(p.life<=0)particles.splice(i,1)}
  for(let i=texts.length-1;i>=0;i--){texts[i].life--;if(texts[i].life<=0)texts.splice(i,1)}
- if((keys.KeyX||keys.KeyK)&&parryCD<=0)parry();
+
  if(keys.ShiftLeft||keys.ShiftRight)dash();
 }
 function roundRect(x,y,w,h,r,fill,stroke){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.stroke()}}
@@ -141,10 +150,10 @@ function draw(){
  ctx.restore();
 }
 let raf;function loop(){if(state==='play')update();draw();raf=requestAnimationFrame(loop)}loop();
-function keyDown(e){if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.code==='KeyC'&&superMeter>=100&&state==='play'){superMeter=0;for(let i=0;i<18;i++){let a=Math.PI*2*i/18;spawn(player.x,player.y-20,Math.cos(a)*7,Math.sin(a)*7,'#ffe3a4',12)}}if(e.code==='KeyP'&&state==='play')state='paused';else if(e.code==='KeyP'&&state==='paused')state='play';}
+function keyDown(e){if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(!keys[e.code]&&['Space','ArrowUp','KeyW'].includes(e.code))jumpPress();keys[e.code]=true;if(e.code==='KeyC'&&superMeter>=100&&state==='play'){superMeter=0;for(let i=0;i<18;i++){let a=Math.PI*2*i/18;spawn(player.x,player.y-20,Math.cos(a)*7,Math.sin(a)*7,'#ffe3a4',12)}}if(e.code==='KeyP'&&state==='play')state='paused';else if(e.code==='KeyP'&&state==='paused')state='play';}
 function keyUp(e){keys[e.code]=false}
 window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
 document.getElementById('start').addEventListener('click',()=>{try{reset()}catch(error){console.error('Start failed:',error);overlay.classList.remove('hide');overlay.innerHTML='<div class="panel"><h1>GAME ERROR</h1><p id="errorText"></p><button onclick="location.reload()">RELOAD</button></div>';document.getElementById('errorText').textContent=String(error)}});
-document.querySelectorAll('.mobile button').forEach(btn=>{const k=btn.dataset.key,map={left:'ArrowLeft',right:'ArrowRight',jump:'Space',shoot:'KeyJ',parry:'KeyX'};let code=map[k];btn.addEventListener('pointerdown',e=>{e.preventDefault();keys[code]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>keys[code]=false))});
+document.querySelectorAll('.mobile button').forEach(btn=>{const k=btn.dataset.key,map={left:'ArrowLeft',right:'ArrowRight',jump:'Space',shoot:'KeyJ',parry:'Space'};let code=map[k];btn.addEventListener('pointerdown',e=>{e.preventDefault();if(k==='jump'||k==='parry')jumpPress();keys[code]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>keys[code]=false))});
 })();
 </script></body></html>
