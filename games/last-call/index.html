@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE LAST CALL — Boss Fight</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Rye&display=swap');
+*{box-sizing:border-box}body{margin:0;background:#171019;color:#fff3d7;font-family:'DM Mono',monospace;overflow:hidden}.wrap{height:100svh;display:grid;place-items:center;padding:12px;background:radial-gradient(ellipse at center,#4b2530 0,#21151e 58%,#100d14 100%)}.game{width:min(100%,1100px);position:relative}.top{display:flex;justify-content:space-between;align-items:center;margin:0 2px 9px;color:#e8cda2;font-size:11px;letter-spacing:2px}.top b{font-family:Rye,serif;font-size:16px;color:#ffe8b5}canvas{width:100%;aspect-ratio:16/9;display:block;border:4px solid #e9c68d;border-radius:8px;background:#34212a;box-shadow:0 18px 70px #0009;image-rendering:pixelated}.help{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:9px;font-size:10px;color:#bda98f}.help strong{color:#ffe3aa}.overlay{position:absolute;inset:34px 0 31px;display:grid;place-items:center;background:#140e18c9;text-align:center;padding:20px}.panel{max-width:580px}.eyebrow{font-size:10px;letter-spacing:4px;color:#ffb5a0}.panel h1{font:clamp(30px,6vw,60px) Rye,serif;color:#ffe2aa;text-shadow:4px 4px #71313b;margin:12px 0}.panel p{font-size:12px;line-height:1.8;color:#e4d2bd}.panel button{border:0;background:#f0c27e;color:#39212a;padding:13px 25px;font: bold 12px 'DM Mono';letter-spacing:2px;cursor:pointer;box-shadow:4px 4px #87444a;margin-top:12px}.panel button:hover{transform:translateY(-2px)}.hide{display:none}.mobile{display:none;justify-content:center;gap:8px;margin-top:8px}.mobile button{background:#392531;color:#ffe2aa;border:1px solid #a77b67;border-radius:8px;padding:10px 13px;font:11px 'DM Mono'}@media(max-width:700px){.mobile{display:flex}.help{font-size:9px}.top{font-size:9px}.top b{font-size:13px}}
+</style>
+</head>
+<body><div class="wrap"><div class="game">
+<div class="top"><b>THE LAST CALL</b><span>AN ARCADE//VAULT ORIGINAL</span><span id="phaseLabel">ACT I · THE SHOW</span></div>
+<canvas id="c" width="960" height="540" aria-label="Boss fight game"></canvas>
+<div class="help"><span><strong>MOVE</strong> WASD / ARROWS &nbsp; <strong>SHOOT</strong> J / Z &nbsp; <strong>PARRY</strong> X / K</span><span><strong>DASH</strong> SHIFT &nbsp; <strong>PAUSE</strong> P</span></div>
+<div class="mobile"><button data-key="left">◀</button><button data-key="right">▶</button><button data-key="jump">JUMP</button><button data-key="shoot">SHOOT</button><button data-key="parry">PARRY</button></div>
+<div id="overlay" class="overlay"><div class="panel"><div class="eyebrow">A THREE-ACT SHOWDOWN</div><h1>THE LAST CALL</h1><p>The curtain rises. Face Mr. Marquee, a vaudeville showman with a very short temper.<br><br>Move, fire, dodge, and parry pink attacks. A successful parry refills your super meter. Survive all three acts.</p><button id="start">TAKE THE STAGE</button><p style="font-size:10px">WASD / ARROWS · J TO SHOOT · X TO PARRY · SHIFT TO DASH</p></div></div>
+</div></div>
+<script>
+(()=>{
+const c=document.getElementById('c'),ctx=c.getContext('2d'),overlay=document.getElementById('overlay'),phaseLabel=document.getElementById('phaseLabel');
+const W=960,H=540,keys={},bullets=[],enemyShots=[],particles=[],texts=[];
+let state='title',frame=0,phase=1,bossHp=100,playerHp=3,score=0,shake=0,flash=0,shotCD=0,parryCD=0,dashCD=0,super=0,quoteTimer=0,quote='',bossX=720,bossY=250,pattern=0,patternTimer=0,phaseTransition=0;
+const player={x:155,y:390,vx:0,vy:0,w:30,h:42,ground:true,invuln:0,parry:0,dash:0,face:1};
+const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function say(t){quote=t;quoteTimer=115;texts.push({x:bossX,y:bossY-90,t,life:110})}
+const quotes=[
+['Places, everyone! The pain starts on my cue!','A little tap dance, if you please!','You are ruining my big finish!'],
+['INTERMISSION? Not for you!','Catch these flying reviews!','The orchestra knows your number!'],
+['FINAL ACT! NO REFUNDS!','Let us bring the house DOWN!','Encore? You will get no encore!']
+];
+function reset(){frame=0;phase=1;bossHp=100;playerHp=3;score=0;bullets.length=0;enemyShots.length=0;particles.length=0;texts.length=0;Object.assign(player,{x:155,y:390,vx:0,vy:0,ground:true,invuln:0,parry:0,dash:0});bossX=720;bossY=250;pattern=0;patternTimer=0;super=0;quoteTimer=0;state='play';overlay.classList.add('hide');say(quotes[0][0]);}
+function spawn(x,y,vx,vy,color='#f3a4a4',r=9,kind='normal'){enemyShots.push({x,y,vx,vy,color,r,kind,life:240,angle:0})}
+function burst(x,y,color,n=12){for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),s=rand(1,5);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(20,42),color,r:rand(2,5)})}}
+function damage(){if(player.invuln>0||player.dash>0)return;playerHp--;player.invuln=95;shake=13;flash=8;burst(player.x,player.y,'#fff0ce',20);if(playerHp<=0){state='dead';showEnd(false)}}
+function showEnd(win){overlay.classList.remove('hide');overlay.innerHTML='<div class="panel"><div class="eyebrow">'+(win?'THE HOUSE IS YOURS':'SHOW OVER')+'</div><h1>'+(win?'CURTAIN CALL!':'ONE MORE TRY?')+'</h1><p>'+(win?'Mr. Marquee has left the building. The crowd is on its feet.':'The curtain falls, but every great performer gets another shot.')+'<br>FINAL SCORE: '+score+'</p><button id="again">PLAY AGAIN</button></div>';document.getElementById('again').onclick=reset}
+function nextPhase(){phase++;if(phase>3){state='win';showEnd(true);return}bossHp=100;phaseTransition=100;bullets.length=0;enemyShots.length=0;phaseLabel.textContent=['','ACT I · THE SHOW','ACT II · INTERMISSION','ACT III · FINALE'][phase];say(quotes[phase-1][0]);}
+function shoot(){if(shotCD>0)return;shotCD=10;bullets.push({x:player.x+player.face*22,y:player.y-12,vx:player.face*11,life:90});}
+function parry(){if(parryCD>0)return;player.parry=13;parryCD=28;burst(player.x+player.face*26,player.y-8,'#ff79cf',8)}
+function dash(){if(dashCD>0)return;player.dash=12;dashCD=68;player.invuln=Math.max(player.invuln,14);player.vx=player.face*12}
+function update(){
+ if(state!=='play')return;frame++;if(shotCD>0)shotCD--;if(parryCD>0)parryCD--;if(dashCD>0)dashCD--;if(player.invuln>0)player.invuln--;if(player.parry>0)player.parry--;if(player.dash>0)player.dash--;if(quoteTimer>0)quoteTimer--;if(shake>0)shake*=.82;if(flash>0)flash--;
+ let left=keys.ArrowLeft||keys.KeyA,right=keys.ArrowRight||keys.KeyD,up=keys.ArrowUp||keys.KeyW;
+ if(player.dash<=0){player.vx=(right?4.2:0)-(left?4.2:0);if(player.vx)player.face=Math.sign(player.vx)}else player.vx=player.face*12;
+ if((keys.Space||up)&&player.ground){player.vy=-12;player.ground=false}
+ player.vy+=.52;player.x+=player.vx;player.y+=player.vy;player.x=clamp(player.x,35,925);
+ if(player.y>444){player.y=444;player.vy=0;player.ground=true}
+ if(keys.KeyJ||keys.KeyZ)shoot();
+ bossY=245+Math.sin(frame*.025)*55;bossX=735+Math.sin(frame*.013)*28;
+ patternTimer++;let interval=phase===1?72:phase===2?55:42;
+ if(patternTimer>interval){patternTimer=0;pattern=(pattern+1)% (phase===1?3:phase===2?4:5);if(Math.random()<.8)say(quotes[phase-1][Math.floor(rand(0,3))]);
+  if(pattern===0){for(let i=0;i<5;i++)spawn(bossX-35,bossY, -rand(3,5), (i-2)*1.05,'#f4b6a4',9)}
+  if(pattern===1){for(let i=0;i<8;i++){let a=Math.PI*2*i/8;spawn(bossX,bossY,Math.cos(a)*3.2,Math.sin(a)*3.2,i%2?'#f4b6a4':'#ff75d1',9,i%2?'normal':'pink')}}
+  if(pattern===2){for(let i=0;i<4;i++)spawn(520+i*95,65,0,rand(3.3,4.5),'#ff78cf',11,'pink')}
+  if(pattern===3){for(let i=0;i<7;i++)spawn(bossX-20,bossY-70, -4.5, (i-3)*.55, '#f4b6a4',8)}
+  if(pattern===4){for(let i=0;i<10;i++){let a=Math.PI*2*i/10;spawn(bossX,bossY,Math.cos(a)*4,Math.sin(a)*4,i%3===0?'#ff78cf':'#f4b6a4',8,i%3===0?'pink':'normal')}}
+ }
+ for(let i=bullets.length-1;i>=0;i--){let b=bullets[i];b.x+=b.vx;b.life--;if(Math.hypot(b.x-bossX,b.y-bossY)<70){bossHp-=phase===3?1.25:1;score+=10;burst(b.x,b.y,'#ffe5a5',2);bullets.splice(i,1);if(bossHp<=0){nextPhase();break}}else if(b.life<=0||b.x<0||b.x>W)bullets.splice(i,1)}
+ for(let i=enemyShots.length-1;i>=0;i--){let b=enemyShots[i];b.x+=b.vx;b.y+=b.vy;b.life--;let d=Math.hypot(b.x-player.x,b.y-(player.y-12));
+  if(d<28&&player.parry>0&&b.kind==='pink'){super=clamp(super+25,0,100);score+=250;burst(b.x,b.y,'#ff83db',16);enemyShots.splice(i,1);continue}
+  if(d<23&&player.dash<=0){damage();enemyShots.splice(i,1);continue}
+  if(b.life<=0||b.x<-40||b.x>W+40||b.y>H+40)enemyShots.splice(i,1)
+ }
+ for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.08;p.life--;if(p.life<=0)particles.splice(i,1)}
+ for(let i=texts.length-1;i>=0;i--){texts[i].life--;if(texts[i].life<=0)texts.splice(i,1)}
+ if(keys.KeyX||keys.KeyK)parry();
+ if(keys.ShiftLeft||keys.ShiftRight)dash();
+}
+function roundRect(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.stroke()}}
+function draw(){
+ ctx.save();if(shake>1)ctx.translate(rand(-shake,shake),rand(-shake,shake));
+ let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#59343b');g.addColorStop(1,'#251923');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // theater curtains
+ ctx.fillStyle='#762f3c';ctx.fillRect(0,0,55,H);ctx.fillRect(905,0,55,H);for(let i=0;i<6;i++){ctx.fillStyle=i%2?'#8e3d49':'#642b39';ctx.fillRect(i*10,0,5,H);ctx.fillRect(905+i*10,0,5,H)}
+ // stage and footlights
+ ctx.fillStyle='#3d2630';ctx.fillRect(0,465,W,75);ctx.fillStyle='#b77b5c';ctx.fillRect(0,463,W,6);for(let x=25;x<W;x+=48){ctx.fillStyle='#ffe1a0';ctx.beginPath();ctx.arc(x,480,4,0,7);ctx.fill()}
+ // crowd silhouettes
+ for(let i=0;i<22;i++){let x=i*47+8;ctx.fillStyle='#17131b';ctx.beginPath();ctx.arc(x,458,18,Math.PI,0);ctx.fillRect(x-18,458,36,15)}
+ // boss spotlight
+ ctx.fillStyle='#f5d59a14';ctx.beginPath();ctx.moveTo(bossX-100,0);ctx.lineTo(bossX+100,0);ctx.lineTo(bossX+180,460);ctx.lineTo(bossX-180,460);ctx.fill();
+ // boss: top hat showman
+ ctx.save();ctx.translate(bossX,bossY);ctx.fillStyle='#211b27';ctx.strokeStyle='#f0c78b';ctx.lineWidth=4;
+ ctx.beginPath();ctx.ellipse(0,48,67,23,0,0,7);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#e4b16f';ctx.fillRect(-39,-54,78,100);ctx.fillStyle='#302333';ctx.fillRect(-35,-50,70,92);ctx.fillStyle='#b83d50';ctx.fillRect(-39,17,78,14);
+ ctx.fillStyle='#f4d8ad';ctx.beginPath();ctx.ellipse(0,-62,42,48,0,0,7);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#261b27';ctx.beginPath();ctx.ellipse(-15,-67,5,8,0,0,7);ctx.ellipse(15,-67,5,8,0,0,7);ctx.fill();
+ ctx.strokeStyle='#71333e';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,-48,13,.15,Math.PI-.15);ctx.stroke();
+ ctx.fillStyle='#27202b';ctx.fillRect(-37,-120,74,58);ctx.fillStyle='#b63b4c';ctx.fillRect(-37,-78,74,9);ctx.fillStyle='#2b202a';ctx.fillRect(-52,-66,104,9);
+ // arms
+ ctx.strokeStyle='#e9c99f';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(-45,0);ctx.lineTo(-82,35);ctx.moveTo(45,0);ctx.lineTo(80,25);ctx.stroke();
+ ctx.restore();
+ // enemy shots
+ for(const b of enemyShots){ctx.save();ctx.shadowBlur=b.kind==='pink'?18:8;ctx.shadowColor=b.color;ctx.fillStyle=b.color;ctx.beginPath();if(b.kind==='pink'){ctx.moveTo(b.x,b.y-b.r);ctx.lineTo(b.x+b.r,b.y);ctx.lineTo(b.x,b.y+b.r);ctx.lineTo(b.x-b.r,b.y);ctx.closePath()}else ctx.arc(b.x,b.y,b.r,0,7);ctx.fill();ctx.restore()}
+ // player bullets
+ ctx.fillStyle='#ffe5a5';for(const b of bullets){ctx.beginPath();ctx.ellipse(b.x,b.y,10,5,0,0,7);ctx.fill()}
+ // player
+ if(player.invuln%10<7){ctx.save();ctx.translate(player.x,player.y);ctx.scale(player.face,1);ctx.fillStyle='#f1d8b4';ctx.strokeStyle='#3b2630';ctx.lineWidth=4;
+ ctx.beginPath();ctx.ellipse(0,-31,15,18,0,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#30232d';ctx.fillRect(-15,-45,30,8);ctx.fillStyle='#c94e5a';ctx.fillRect(-12,-17,24,28);ctx.fillStyle='#f0c99a';ctx.fillRect(-15,7,10,12);ctx.fillRect(5,7,10,12);
+ ctx.fillStyle='#201821';ctx.beginPath();ctx.arc(5,-33,2.5,0,7);ctx.fill();
+ if(player.parry>0){ctx.strokeStyle='#ff80d4';ctx.lineWidth=6;ctx.beginPath();ctx.arc(24,-29,28,-1.25,1.25);ctx.stroke();ctx.fillStyle='#ffd0ef';ctx.beginPath();ctx.arc(47,-29,7,0,7);ctx.fill()}
+ ctx.restore()}
+ for(const p of particles){ctx.globalAlpha=clamp(p.life/35,0,1);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()}ctx.globalAlpha=1;
+ // HUD
+ roundRect(20,17,230,58,9,'#160f1bdc','#c69a70');ctx.fillStyle='#f7dba8';ctx.font='12px DM Mono';ctx.fillText('PLAYER',34,38);for(let i=0;i<3;i++){ctx.fillStyle=i<playerHp?'#e85e67':'#553541';ctx.beginPath();ctx.arc(42+i*27,57,8,0,7);ctx.fill()}
+ roundRect(320,17,320,58,9,'#160f1bdc','#c69a70');ctx.fillStyle='#f7dba8';ctx.font='12px DM Mono';ctx.textAlign='center';ctx.fillText('MR. MARQUEE',480,36);roundRect(340,45,280,13,6,'#432d37');roundRect(340,45,280*clamp(bossHp/100,0,1),13,6,'#d85c61');ctx.textAlign='left';
+ roundRect(710,17,230,58,9,'#160f1bdc','#c69a70');ctx.fillStyle='#f7dba8';ctx.font='11px DM Mono';ctx.fillText('SUPER  '+Math.floor(super)+'%',724,38);roundRect(724,48,195,10,5,'#432d37');roundRect(724,48,195*super/100,10,5,'#e87dc6');
+ if(quoteTimer>0){roundRect(255,91,450,37,8,'#1c1420e8','#d9b37d');ctx.fillStyle='#ffe4b6';ctx.textAlign='center';ctx.font='13px DM Mono';ctx.fillText('“'+quote+'”',480,115);ctx.textAlign='left'}
+ if(super>=100){ctx.fillStyle='#ffb5e5';ctx.font='11px DM Mono';ctx.fillText('PRESS C FOR SUPER',390,520)}
+ if(phaseTransition>0){phaseTransition--;ctx.fillStyle='#170f1be0';ctx.fillRect(0,0,W,H);ctx.fillStyle='#ffe2ad';ctx.textAlign='center';ctx.font='38px Rye';ctx.fillText(['','ACT I','ACT II · INTERMISSION','ACT III · THE FINALE'][phase],480,260);ctx.font='13px DM Mono';ctx.fillText('THE SHOW MUST GO ON',480,292);ctx.textAlign='left'}
+ if(state==='paused'){ctx.fillStyle='#140e18aa';ctx.fillRect(0,0,W,H);ctx.fillStyle='#ffe2ad';ctx.textAlign='center';ctx.font='42px Rye';ctx.fillText('PAUSED',480,270);ctx.textAlign='left'}
+ if(flash>0){ctx.fillStyle='#fff5d9';ctx.globalAlpha=flash/15;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
+ ctx.restore();
+}
+let raf;function loop(){if(state==='play')update();draw();raf=requestAnimationFrame(loop)}loop();
+function keyDown(e){if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.code==='KeyC'&&super>=100&&state==='play'){super=0;for(let i=0;i<18;i++){let a=Math.PI*2*i/18;spawn(player.x,player.y-20,Math.cos(a)*7,Math.sin(a)*7,'#ffe3a4',12)}say('A SUPER SPECIAL!');}if(e.code==='KeyP'&&state==='play')state='paused';else if(e.code==='KeyP'&&state==='paused')state='play';}
+function keyUp(e){keys[e.code]=false}
+window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
+document.getElementById('start').onclick=reset;
+document.querySelectorAll('.mobile button').forEach(btn=>{const k=btn.dataset.key,map={left:'ArrowLeft',right:'ArrowRight',jump:'Space',shoot:'KeyJ',parry:'KeyX'};let code=map[k];btn.addEventListener('pointerdown',e=>{e.preventDefault();keys[code]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>keys[code]=false))});
+})();
+</script></body></html>
