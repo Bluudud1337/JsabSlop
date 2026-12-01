@@ -13,13 +13,13 @@
 <canvas id="c" width="960" height="540" aria-label="Boss fight game"></canvas>
 <div class="help"><span><strong>MOVE</strong> WASD / ARROWS &nbsp; <strong>SHOOT</strong> J / Z &nbsp; <strong>PARRY</strong> X / K</span><span><strong>DASH</strong> SHIFT &nbsp; <strong>PAUSE</strong> P</span></div>
 <div class="mobile"><button data-key="left">◀</button><button data-key="right">▶</button><button data-key="jump">JUMP</button><button data-key="shoot">SHOOT</button><button data-key="parry">PARRY</button></div>
-<div id="overlay" class="overlay"><div class="panel"><div class="eyebrow">A THREE-ACT SHOWDOWN</div><h1>THE LAST CALL</h1><p>The curtain rises. Face Mr. Marquee, a vaudeville showman with a very short temper.<br><br>Move, fire, dodge, and parry pink attacks. A successful parry refills your super meter. Survive all three acts.</p><button id="start">TAKE THE STAGE</button><p style="font-size:10px">WASD / ARROWS · J TO SHOOT · X TO PARRY · SHIFT TO DASH</p></div></div>
+<div id="overlay" class="overlay"><div class="panel"><div class="eyebrow">A THREE-ACT SHOWDOWN</div><h1>THE LAST CALL</h1><p>The curtain rises. Face Mr. Marquee, a vaudeville showman with a very short temper.<br><br>Move, fire, dodge, and parry pink attacks. A successful parry refills your superMeter meter. Survive all three acts.</p><button id="start">TAKE THE STAGE</button><p style="font-size:10px">WASD / ARROWS · J TO SHOOT · X TO PARRY · SHIFT TO DASH</p></div></div>
 </div></div>
 <script>
 (()=>{
 const c=document.getElementById('c'),ctx=c.getContext('2d'),overlay=document.getElementById('overlay'),phaseLabel=document.getElementById('phaseLabel');
 const W=960,H=540,keys={},bullets=[],enemyShots=[],particles=[],texts=[];
-let state='title',frame=0,phase=1,bossHp=100,playerHp=3,score=0,shake=0,flash=0,shotCD=0,parryCD=0,dashCD=0,super=0,quoteTimer=0,quote='',bossX=720,bossY=250,pattern=0,patternTimer=0,phaseTransition=0;
+let state='title',frame=0,phase=1,bossHp=100,playerHp=3,score=0,shake=0,flash=0,shotCD=0,parryCD=0,dashCD=0,superMeter=0,quoteTimer=0,quote='',bossX=720,bossY=250,pattern=0,patternTimer=0,phaseTransition=0;
 const player={x:155,y:390,vx:0,vy:0,w:30,h:42,ground:true,invuln:0,parry:0,dash:0,face:1};
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function say(t){quote=t;quoteTimer=115;texts.push({x:bossX,y:bossY-90,t,life:110})}
@@ -28,7 +28,7 @@ const quotes=[
 ['INTERMISSION? Not for you!','Catch these flying reviews!','The orchestra knows your number!'],
 ['FINAL ACT! NO REFUNDS!','Let us bring the house DOWN!','Encore? You will get no encore!']
 ];
-function reset(){frame=0;phase=1;bossHp=100;playerHp=3;score=0;bullets.length=0;enemyShots.length=0;particles.length=0;texts.length=0;Object.assign(player,{x:155,y:390,vx:0,vy:0,ground:true,invuln:0,parry:0,dash:0});bossX=720;bossY=250;pattern=0;patternTimer=0;super=0;quoteTimer=0;state='play';overlay.classList.add('hide');say(quotes[0][0]);}
+function reset(){frame=0;phase=1;bossHp=100;playerHp=3;score=0;bullets.length=0;enemyShots.length=0;particles.length=0;texts.length=0;Object.assign(player,{x:155,y:390,vx:0,vy:0,ground:true,invuln:0,parry:0,dash:0});bossX=720;bossY=250;pattern=0;patternTimer=0;superMeter=0;quoteTimer=0;state='play';overlay.classList.add('hide');say(quotes[0][0]);}
 function spawn(x,y,vx,vy,color='#f3a4a4',r=9,kind='normal'){enemyShots.push({x,y,vx,vy,color,r,kind,life:240,angle:0})}
 function burst(x,y,color,n=12){for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),s=rand(1,5);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(20,42),color,r:rand(2,5)})}}
 function damage(){if(player.invuln>0||player.dash>0)return;playerHp--;player.invuln=95;shake=13;flash=8;burst(player.x,player.y,'#fff0ce',20);if(playerHp<=0){state='dead';showEnd(false)}}
@@ -56,7 +56,7 @@ function update(){
  }
  for(let i=bullets.length-1;i>=0;i--){let b=bullets[i];b.x+=b.vx;b.life--;if(Math.hypot(b.x-bossX,b.y-bossY)<70){bossHp-=phase===3?1.25:1;score+=10;burst(b.x,b.y,'#ffe5a5',2);bullets.splice(i,1);if(bossHp<=0){nextPhase();break}}else if(b.life<=0||b.x<0||b.x>W)bullets.splice(i,1)}
  for(let i=enemyShots.length-1;i>=0;i--){let b=enemyShots[i];b.x+=b.vx;b.y+=b.vy;b.life--;let d=Math.hypot(b.x-player.x,b.y-(player.y-12));
-  if(d<28&&player.parry>0&&b.kind==='pink'){super=clamp(super+25,0,100);score+=250;burst(b.x,b.y,'#ff83db',16);enemyShots.splice(i,1);continue}
+  if(d<28&&player.parry>0&&b.kind==='pink'){superMeter=clamp(superMeter+25,0,100);score+=250;burst(b.x,b.y,'#ff83db',16);enemyShots.splice(i,1);continue}
   if(d<23&&player.dash<=0){damage();enemyShots.splice(i,1);continue}
   if(b.life<=0||b.x<-40||b.x>W+40||b.y>H+40)enemyShots.splice(i,1)
  }
@@ -102,16 +102,16 @@ function draw(){
  // HUD
  roundRect(20,17,230,58,9,'#160f1bdc','#c69a70');ctx.fillStyle='#f7dba8';ctx.font='12px DM Mono';ctx.fillText('PLAYER',34,38);for(let i=0;i<3;i++){ctx.fillStyle=i<playerHp?'#e85e67':'#553541';ctx.beginPath();ctx.arc(42+i*27,57,8,0,7);ctx.fill()}
  roundRect(320,17,320,58,9,'#160f1bdc','#c69a70');ctx.fillStyle='#f7dba8';ctx.font='12px DM Mono';ctx.textAlign='center';ctx.fillText('MR. MARQUEE',480,36);roundRect(340,45,280,13,6,'#432d37');roundRect(340,45,280*clamp(bossHp/100,0,1),13,6,'#d85c61');ctx.textAlign='left';
- roundRect(710,17,230,58,9,'#160f1bdc','#c69a70');ctx.fillStyle='#f7dba8';ctx.font='11px DM Mono';ctx.fillText('SUPER  '+Math.floor(super)+'%',724,38);roundRect(724,48,195,10,5,'#432d37');roundRect(724,48,195*super/100,10,5,'#e87dc6');
+ roundRect(710,17,230,58,9,'#160f1bdc','#c69a70');ctx.fillStyle='#f7dba8';ctx.font='11px DM Mono';ctx.fillText('SUPER  '+Math.floor(superMeter)+'%',724,38);roundRect(724,48,195,10,5,'#432d37');roundRect(724,48,195*superMeter/100,10,5,'#e87dc6');
  if(quoteTimer>0){roundRect(255,91,450,37,8,'#1c1420e8','#d9b37d');ctx.fillStyle='#ffe4b6';ctx.textAlign='center';ctx.font='13px DM Mono';ctx.fillText('“'+quote+'”',480,115);ctx.textAlign='left'}
- if(super>=100){ctx.fillStyle='#ffb5e5';ctx.font='11px DM Mono';ctx.fillText('PRESS C FOR SUPER',390,520)}
+ if(superMeter>=100){ctx.fillStyle='#ffb5e5';ctx.font='11px DM Mono';ctx.fillText('PRESS C FOR SUPER',390,520)}
  if(phaseTransition>0){phaseTransition--;ctx.fillStyle='#170f1be0';ctx.fillRect(0,0,W,H);ctx.fillStyle='#ffe2ad';ctx.textAlign='center';ctx.font='38px Rye';ctx.fillText(['','ACT I','ACT II · INTERMISSION','ACT III · THE FINALE'][phase],480,260);ctx.font='13px DM Mono';ctx.fillText('THE SHOW MUST GO ON',480,292);ctx.textAlign='left'}
  if(state==='paused'){ctx.fillStyle='#140e18aa';ctx.fillRect(0,0,W,H);ctx.fillStyle='#ffe2ad';ctx.textAlign='center';ctx.font='42px Rye';ctx.fillText('PAUSED',480,270);ctx.textAlign='left'}
  if(flash>0){ctx.fillStyle='#fff5d9';ctx.globalAlpha=flash/15;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
  ctx.restore();
 }
 let raf;function loop(){if(state==='play')update();draw();raf=requestAnimationFrame(loop)}loop();
-function keyDown(e){if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.code==='KeyC'&&super>=100&&state==='play'){super=0;for(let i=0;i<18;i++){let a=Math.PI*2*i/18;spawn(player.x,player.y-20,Math.cos(a)*7,Math.sin(a)*7,'#ffe3a4',12)}say('A SUPER SPECIAL!');}if(e.code==='KeyP'&&state==='play')state='paused';else if(e.code==='KeyP'&&state==='paused')state='play';}
+function keyDown(e){if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.code==='KeyC'&&superMeter>=100&&state==='play'){superMeter=0;for(let i=0;i<18;i++){let a=Math.PI*2*i/18;spawn(player.x,player.y-20,Math.cos(a)*7,Math.sin(a)*7,'#ffe3a4',12)}say('A SUPER SPECIAL!');}if(e.code==='KeyP'&&state==='play')state='paused';else if(e.code==='KeyP'&&state==='paused')state='play';}
 function keyUp(e){keys[e.code]=false}
 window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
 document.getElementById('start').addEventListener('click',()=>{try{reset()}catch(error){console.error('Start failed:',error);overlay.classList.remove('hide');overlay.innerHTML='<div class="panel"><h1>GAME ERROR</h1><p id="errorText"></p><button onclick="location.reload()">RELOAD</button></div>';document.getElementById('errorText').textContent=String(error)}});
