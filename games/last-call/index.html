@@ -114,7 +114,7 @@ let raf;function loop(){if(state==='play')update();draw();raf=requestAnimationFr
 function keyDown(e){if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.code==='KeyC'&&super>=100&&state==='play'){super=0;for(let i=0;i<18;i++){let a=Math.PI*2*i/18;spawn(player.x,player.y-20,Math.cos(a)*7,Math.sin(a)*7,'#ffe3a4',12)}say('A SUPER SPECIAL!');}if(e.code==='KeyP'&&state==='play')state='paused';else if(e.code==='KeyP'&&state==='paused')state='play';}
 function keyUp(e){keys[e.code]=false}
 window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
-document.getElementById('start').onclick=reset;
+document.getElementById('start').addEventListener('click',()=>{try{reset()}catch(error){console.error('Start failed:',error);overlay.classList.remove('hide');overlay.innerHTML='<div class="panel"><h1>GAME ERROR</h1><p id="errorText"></p><button onclick="location.reload()">RELOAD</button></div>';document.getElementById('errorText').textContent=String(error)}</button>
 document.querySelectorAll('.mobile button').forEach(btn=>{const k=btn.dataset.key,map={left:'ArrowLeft',right:'ArrowRight',jump:'Space',shoot:'KeyJ',parry:'KeyX'};let code=map[k];btn.addEventListener('pointerdown',e=>{e.preventDefault();keys[code]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>keys[code]=false))});
 })();
 </script></body></html>
