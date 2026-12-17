@@ -97,8 +97,8 @@ cam.getWorldPosition(m.position);scene.add(m);fx.push({m,t:0,R:22,dur:.45,real:t
 addEventListener('keydown',e=>{if(e.key=='x')toggle();if(e.key=='n')spawn(0);if(e.key=='[')setSlow(slow*.8);if(e.key==']')setSlow(slow/.8)});
 // ---------- ghosts
 const gMat=()=>new THREE.MeshBasicMaterial({color:0x00e5ff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false});
-function addGhost(src){const g=src.isGroup?src.clone():new THREE.Mesh(HG),mt=gMat();if(!src.isGroup){}
-if(src.isGroup){g.traverse(x=>{if(x.isMesh)x.material=mt})}else g.material=mt;
+function addGhost(src,hand){const mt=gMat(),g=hand?new THREE.Mesh(HG,mt):src.clone();
+if(!hand)g.traverse(x=>{if(x.isMesh)x.material=mt});
 src.getWorldPosition(g.position);src.getWorldQuaternion(g.quaternion);scene.add(g);ghosts.push({m:g,mt,l:.5})}
 let gT=0;
 // ---------- main loop
@@ -151,7 +151,7 @@ if(dead){scene.remove(b.m);bullets.splice(i,1)}}
 // fx
 for(let i=fx.length-1;i>=0;i--){const e=fx[i];e.t+=e.real?dt:dw;const q=e.t/e.dur;if(q>=1){scene.remove(e.m);fx.splice(i,1);continue}e.m.scale.setScalar(Math.max(.05,e.R*(1-(1-q)*(1-q))));e.m.material.opacity=(e.real?.35:.9)*(1-q)}
 // ghosts
-if(sand){gT+=dt;if(gT>.04){gT=0;for(const c of [L,Rt]){if(!c)continue;addGhost(c);if(c.userData.held)addGhost(c.userData.held.m)}}}
+if(sand){gT+=dt;if(gT>.04){gT=0;for(const c of [L,Rt]){if(!c)continue;addGhost(c,true);if(c.userData.held)addGhost(c.userData.held.m,false)}}}
 for(let i=ghosts.length-1;i>=0;i--){const g=ghosts[i];g.l-=dt;if(g.l<=0){scene.remove(g.m);g.mt.dispose();ghosts.splice(i,1)}else g.mt.opacity=g.l}
 // dust drift
 for(let i=1;i<PN*3;i+=3){pp[i]+=.15*dw;if(pp[i]>8)pp[i]=0}pg.attributes.position.needsUpdate=true;
