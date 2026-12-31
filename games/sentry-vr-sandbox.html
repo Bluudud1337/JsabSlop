@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentry VR Sandbox</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+    #ui {
+      position: absolute; top: 12px; left: 12px; color: #fff; z-index: 10;
+      background: rgba(0,0,0,0.65); padding: 10px 14px; border-radius: 8px;
+      max-width: 320px; line-height: 1.4; font-size: 14px;
+    }
+    #ui h1 { margin: 0 0 6px; font-size: 18px; }
+    #enterVR {
+      position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+      padding: 14px 28px; font-size: 18px; font-weight: bold; border: none;
+      border-radius: 10px; background: #e63946; color: white; cursor: pointer; z-index: 10;
+    }
+    #enterVR:hover { background: #c1121f; }
+    #menu {
+      position: absolute; top: 12px; right: 12px; background: rgba(0,0,0,0.75);
+      color: white; padding: 12px; border-radius: 8px; z-index: 10; width: 220px;
+      display: none;
+    }
+    #menu label { display: block; margin: 8px 0 2px; font-size: 13px; }
+    #menu input[type=range] { width: 100%; }
+    #menu button { width: 100%; margin-top: 10px; padding: 8px; background: #457b9d; color: white; border: none; border-radius: 6px; cursor: pointer; }
+    #menu button:hover { background: #1d3557; }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <h1>Sentry VR Sandbox</h1>
+    <div>Fly with right stick / buttons. Grab civilians with triggers. Punch hard enough to rip them. Open menu with left menu button (or M key).</div>
+    <div style="margin-top:8px;font-size:12px;opacity:0.8">WebXR required. Best in Quest browser or Chrome + headset.</div>
+  </div>
+
+  <button id="enterVR">Enter VR</button>
+
+  <div id="menu">
+    <strong>Powers</strong>
+    <label>Strength: <span id="strVal">50</span></label>
+    <input type="range" id="strength" min="10" max="200" value="50" />
+    <label>Fly Speed: <span id="flyVal">40</span></label>
+    <input type="range" id="flySpeed" min="10" max="150" value="40" />
+    <label>Bullet Time: <span id="btVal">1.0</span>x</label>
+    <input type="range" id="bulletTime" min="0.15" max="1" step="0.05" value="1" />
+    <button id="incursionBtn">Trigger Incursion</button>
+    <button id="resetBtn" style="background:#6c757d;margin-top:6px">Reset Scene</button>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { VRButton } from 'three/addons/webxr/VRButton.js';
+    import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+
+    // ---------- Globals ----------
+    let camera, scene, renderer, clock;
+    let controller1, controller2, grip1, grip2;
+    let playerRoot, bodyGroup, cape;
+    let earth, sun, cityGroup, civilians = [];
+    let incursionPlanet = null;
+    let isFlying = false;
+    let velocity = new THREE.Vector3();
+    let strength = 50;
+    let flySpeed = 40;
+    let timeScale = 1;
+    let inAtmosphere = false;
+    let lastBoom = 0;
+    let sonicParticles = [];
+    let fireParticles = [];
+    let grabTargets = new Map(); // controller -> object
+    let menuVisible = false;
+
+    const tmpV = new THREE.Vector3();
+    const tmpQ = new THREE.Quaternion();
+
+    // ---------- Init ----------
+    init();
+    animate();
+
+    function init() {
+      clock = new THREE.Clock();
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x000011);
+      scene.fog = new THREE.FogExp2(0x000011, 0.00008);
+
+      camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 500000);
+
+      // Player root (moves in world)
+      playerRoot = new THREE.Group();
+      playerRoot.position.set(0, 1.6, 0);
+      scene.add(playerRoot);
+
+      // Stickman body (follows camera roughly)
+      bodyGroup = createStickman();
+      playerRoot.add(bodyGroup);
+
+      // Lighting
+      const ambient = new THREE.AmbientLight(0x404060, 0.6);
+      scene.add(ambient);
+      const sunLight = new THREE.DirectionalLight(0xfff0dd, 1.4);
+      sunLight.position.set(20000, 10000, 5000);
+      scene.add(sunLight);
+
+      // Sun
+      const sunGeo = new THREE.SphereGeometry(800, 32, 32);
+      const sunMat = new THREE.MeshBasicMaterial({ color: 0xffaa33 });
+      sun = new THREE.Mesh(sunGeo, sunMat);
+      sun.position.set(25000, 5000, -15000);
+      scene.add(sun);
+      const sunGlow = new THREE.PointLight(0xff8800, 2, 80000);
+      sun.add(sunGlow);
+
+      // Earth
+      earth = createEarth();
+      scene.add(earth);
+
+      // Simple city on Earth surface
+      cityGroup = createCity();
+      earth.add(cityGroup);
+
+      // Civilians
+      for (let i = 0; i < 18; i++) {
+        const civ = createCivilian();
+        const ang = Math.random() * Math.PI * 2;
+        const r = 48 + Math.random() * 12;
+        civ.position.set(Math.cos(ang) * r, 0.9, Math.sin(ang) * r);
+        cityGroup.add(civ);
+        civilians.push(civ);
+      }
+
+      // A few procedural-ish planets
+      createPlanet(1200, 0x4477aa, new THREE.Vector3(-8000, 2000, -12000));
+      createPlanet(600, 0xaa6644, new THREE.Vector3(15000, -3000, 8000));
+      createPlanet(900, 0x66aa77, new THREE.Vector3(-5000, 8000, 18000));
+
+      // Renderer
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.xr.enabled = true;
+      document.body.appendChild(renderer.domElement);
+
+      // VR Button (custom + official)
+      const vrBtn = VRButton.createButton(renderer);
+      vrBtn.style.display = 'none';
+      document.body.appendChild(vrBtn);
+      document.getElementById('enterVR').addEventListener('click', () => {
+        vrBtn.click();
+        document.getElementById('enterVR').style.display = 'none';
+        document.getElementById('menu').style.display = 'block';
+      });
+
+      // Controllers
+      const controllerModelFactory = new XRControllerModelFactory();
+
+      controller1 = renderer.xr.getController(0);
+      controller1.addEventListener('selectstart', onSelectStart);
+      controller1.addEventListener('selectend', onSelectEnd);
+      playerRoot.add(controller1);
+
+      controller2 = renderer.xr.getController(1);
+      controller2.addEventListener('selectstart', onSelectStart);
+      controller2.addEventListener('selectend', onSelectEnd);
+      playerRoot.add(controller2);
+
+      grip1 = renderer.xr.getControllerGrip(0);
+      grip1.add(controllerModelFactory.createControllerModel(grip1));
+      playerRoot.add(grip1);
+
+      grip2 = renderer.xr.getControllerGrip(1);
+      grip2.add(controllerModelFactory.createControllerModel(grip2));
+      playerRoot.add(grip2);
+
+      // Simple laser pointers
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, -2)
+      ]);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.6 });
+      controller1.add(new THREE.Line(lineGeo, lineMat));
+      controller2.add(new THREE.Line(lineGeo.clone(), lineMat.clone()));
+
+      // Desktop fallback controls
+      window.addEventListener('keydown', onKey);
+      window.addEventListener('resize', onResize);
+
+      // UI sliders
+      document.getElementById('strength').addEventListener('input', e => {
+        strength = +e.target.value;
+        document.getElementById('strVal').textContent = strength;
+      });
+      document.getElementById('flySpeed').addEventListener('input', e => {
+        flySpeed = +e.target.value;
+        document.getElementById('flyVal').textContent = flySpeed;
+      });
+      document.getElementById('bulletTime').addEventListener('input', e => {
+        timeScale = +e.target.value;
+        document.getElementById('btVal').textContent = timeScale.toFixed(2);
+      });
+      document.getElementById('incursionBtn').addEventListener('click', triggerIncursion);
+      document.getElementById('resetBtn').addEventListener('click', resetScene);
+
+      // Start above the city
+      playerRoot.position.set(0, 80, 120);
+    }
+
+    // ---------- Stickman ----------
+    function createStickman() {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.4 });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.6, roughness: 0.3 });
+
+      // Head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), gold);
+      head.position.y = 1.55;
+      g.add(head);
+
+      // Torso
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.55, 8), mat);
+      torso.position.y = 1.15;
+      g.add(torso);
+
+      // Cape
+      const capeGeo = new THREE.PlaneGeometry(0.7, 1.1, 4, 6);
+      const capeMat = new THREE.MeshStandardMaterial({
+        color: 0xcc0000, side: THREE.DoubleSide, transparent: true, opacity: 0.9
+      });
+      cape = new THREE.Mesh(capeGeo, capeMat);
+      cape.position.set(0, 1.1, 0.18);
+      cape.rotation.x = 0.3;
+      g.add(cape);
+
+      // Arms
+      const armGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.55, 6);
+      const lArm = new THREE.Mesh(armGeo, mat);
+      lArm.position.set(-0.32, 1.2, 0);
+      lArm.rotation.z = 0.4;
+      g.add(lArm);
+      const rArm = new THREE.Mesh(armGeo, mat);
+      rArm.position.set(0.32, 1.2, 0);
+      rArm.rotation.z = -0.4;
+      g.add(rArm);
+
+      // Legs
+      const legGeo = new THREE.CylinderGeometry(0.06, 0.05, 0.7, 6);
+      const lLeg = new THREE.Mesh(legGeo, mat);
+      lLeg.position.set(-0.12, 0.55, 0);
+      g.add(lLeg);
+      const rLeg = new THREE.Mesh(legGeo, mat);
+      rLeg.position.set(0.12, 0.55, 0);
+      g.add(rLeg);
+
+      // Simple hands (boxes that can “bend” visually later)
+      const handGeo = new THREE.BoxGeometry(0.1, 0.1, 0.12);
+      const lHand = new THREE.Mesh(handGeo, gold);
+      lHand.position.set(-0.45, 0.95, 0);
+      g.add(lHand);
+      const rHand = new THREE.Mesh(handGeo, gold);
+      rHand.position.set(0.45, 0.95, 0);
+      g.add(rHand);
+
+      g.userData.hands = { left: lHand, right: rHand };
+      return g;
+    }
+
+    // ---------- Earth + City ----------
+    function createEarth() {
+      const geo = new THREE.SphereGeometry(50, 48, 48);
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x2266aa,
+        roughness: 0.8,
+        metalness: 0.1
+      });
+      // crude land
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#1a5f9e';
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.fillStyle = '#2d8a4e';
+      for (let i = 0; i < 40; i++) {
+        ctx.beginPath();
+        ctx.ellipse(Math.random()*512, Math.random()*256, 20+Math.random()*40, 10+Math.random()*25, 0, 0, Math.PI*2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      mat.map = tex;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(0, -50, 0); // so surface is near y=0
+      return mesh;
+    }
+
+    function createCity() {
+      const group = new THREE.Group();
+      group.position.set(0, 50.1, 0); // on surface
+
+      // Ground plate
+      const ground = new THREE.Mesh(
+        new THREE.CylinderGeometry(70, 70, 0.4, 32),
+        new THREE.MeshStandardMaterial({ color: 0x333333 })
+      );
+      ground.position.y = -0.2;
+      group.add(ground);
+
+      // Towers
+      for (let i = 0; i < 25; i++) {
+        const h = 4 + Math.random() * 18;
+        const w = 1.5 + Math.random() * 2.5;
+        const tower = new THREE.Mesh(
+          new THREE.BoxGeometry(w, h, w),
+          new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(0.1, 0.1, 0.25 + Math.random()*0.2) })
+        );
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 45;
+        tower.position.set(Math.cos(a)*r, h/2, Math.sin(a)*r);
+        group.add(tower);
+      }
+
+      // Simple cars
+      for (let i = 0; i < 12; i++) {
+        const car = new THREE.Mesh(
+          new THREE.BoxGeometry(1.8, 0.7, 0.9),
+          new THREE.MeshStandardMaterial({ color: [0xcc2222, 0x2266cc, 0xeeeeee, 0x222222][i%4] })
+        );
+        const a = Math.random() * Math.PI * 2;
+        const r = 8 + Math.random() * 35;
+        car.position.set(Math.cos(a)*r, 0.4, Math.sin(a)*r);
+        car.rotation.y = Math.random() * Math.PI;
+        group.add(car);
+      }
+
+      // Street lights (glow)
+      for (let i = 0; i < 10; i++) {
+        const light = new THREE.PointLight(0xffaa55, 0.8, 25);
+        const a = (i / 10) * Math.PI * 2;
+        light.position.set(Math.cos(a)*30, 6, Math.sin(a)*30);
+        group.add(light);
+      }
+
+      return group;
+    }
+
+    // ---------- Civilians (simple jointed look) ----------
+    function createCivilian() {
+      const g = new THREE.Group();
+      const skin = new THREE.MeshStandardMaterial({ color: 0xe0b090 });
+      const cloth = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(Math.random(), 0.5, 0.4) });
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), skin);
+      head.position.y = 1.55;
+      g.add(head);
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.5, 6), cloth);
+      body.position.y = 1.15;
+      g.add(body);
+
+      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 5), cloth);
+      legL.position.set(-0.08, 0.55, 0);
+      g.add(legL);
+      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 5), cloth);
+      legR.position.set(0.08, 0.55, 0);
+      g.add(legR);
+
+      g.userData = {
+        velocity: new THREE.Vector3(),
+        angular: new THREE.Vector3(),
+        alive: true,
+        parts: [head, body, legL, legR]
+      };
+      return g;
+    }
+
+    function createPlanet(radius, color, pos) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 24, 24),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.9 })
+      );
+      mesh.position.copy(pos);
+      scene.add(mesh);
+      return mesh;
+    }
+
+    // ---------- Grab / Interact ----------
+    function onSelectStart(e) {
+      const controller = e.target;
+      const ray = new THREE.Raycaster();
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(controller.quaternion);
+      ray.set(controller.getWorldPosition(tmpV), dir);
+
+      // Check civilians
+      for (const civ of civilians) {
+        if (!civ.userData.alive) continue;
+        const hits = ray.intersectObject(civ, true);
+        if (hits.length && hits[0].distance < 4) {
+          grabTargets.set(controller, civ);
+          civ.userData.grabbed = true;
+          return;
+        }
+      }
+
+      // Check incursion planet
+      if (incursionPlanet) {
+        const hits = ray.intersectObject(incursionPlanet, true);
+        if (hits.length && hits[0].distance < 30) {
+          grabTargets.set(controller, incursionPlanet);
+        }
+      }
+    }
+
+    function onSelectEnd(e) {
+      const controller = e.target;
+      const obj = grabTargets.get(controller);
+      if (!obj) return;
+
+      // Throw with strength
+      const ctrlPos = controller.getWorldPosition(new THREE.Vector3());
+      const prev = controller.userData.prevPos || ctrlPos.clone();
+      const throwVel = ctrlPos.clone().sub(prev).multiplyScalar(strength * 1.8);
+
+      if (obj.userData && obj.userData.velocity) {
+        obj.userData.velocity.copy(throwVel);
+        obj.userData.grabbed = false;
+
+        // Rip if very strong throw
+        if (throwVel.length() > 40 && obj.userData.alive) {
+          ripCivilian(obj);
+        }
+      } else if (obj === incursionPlanet) {
+        // Push the planet
+        obj.userData = obj.userData || {};
+        obj.userData.velocity = throwVel.multiplyScalar(0.15);
+      }
+
+      grabTargets.delete(controller);
+    }
+
+    function ripCivilian(civ) {
+      civ.userData.alive = false;
+      // Simple “rip” – send parts flying
+      civ.userData.parts.forEach((p, i) => {
+        const clone = p.clone();
+        clone.position.copy(p.getWorldPosition(new THREE.Vector3()));
+        scene.add(clone);
+        const v = new THREE.Vector3(
+          (Math.random()-0.5)*30,
+          Math.random()*20 + 10,
+          (Math.random()-0.5)*30
+        );
+        clone.userData = { velocity: v, life: 3 };
+        // hide original
+        p.visible = false;
+      });
+      civ.visible = false;
+    }
+
+    // ---------- Incursion ----------
+    function triggerIncursion() {
+      if (incursionPlanet) return;
+      const geo = new THREE.SphereGeometry(45, 32, 32);
+      const mat = new THREE.MeshStandardMaterial({ color: 0x884422, roughness: 0.95 });
+      incursionPlanet = new THREE.Mesh(geo, mat);
+      incursionPlanet.position.set(0, 400, -200);
+      incursionPlanet.userData = { velocity: new THREE.Vector3(0, -18, 4) };
+      scene.add(incursionPlanet);
+
+      // Warning light
+      const warn = new THREE.PointLight(0xff2200, 3, 500);
+      incursionPlanet.add(warn);
+    }
+
+    function resetScene() {
+      if (incursionPlanet) {
+        scene.remove(incursionPlanet);
+        incursionPlanet = null;
+      }
+      // reset civilians roughly
+      civilians.forEach(c => {
+        c.visible = true;
+        c.userData.alive = true;
+        c.userData.velocity.set(0,0,0);
+        c.userData.parts.forEach(p => p.visible = true);
+      });
+      playerRoot.position.set(0, 80, 120);
+      velocity.set(0,0,0);
+    }
+
+    // ---------- Input ----------
+    function onKey(e) {
+      if (e.key === 'm' || e.key === 'M') {
+        menuVisible = !menuVisible;
+        document.getElementById('menu').style.display = menuVisible ? 'block' : 'none';
+      }
+      if (e.key === 'i') triggerIncursion();
+      if (e.key === 'r') resetScene();
+    }
+
+    function onResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // ---------- Effects ----------
+    function spawnSonicBoom(pos) {
+      const now = performance.now();
+      if (now - lastBoom < 800) return;
+      lastBoom = now;
+      // Simple expanding ring
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1, 2.5, 24),
+        new THREE.MeshBasicMaterial({ color: 0xaaddff, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+      );
+      ring.position.copy(pos);
+      ring.lookAt(pos.clone().add(velocity));
+      scene.add(ring);
+      sonicParticles.push({ mesh: ring, life: 1.2, max: 1.2 });
+    }
+
+    function spawnFireTrail(pos) {
+      const p = new THREE.Mesh(
+        new THREE.SphereGeometry(0.4 + Math.random()*0.4, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.8 })
+      );
+      p.position.copy(pos);
+      scene.add(p);
+      fireParticles.push({ mesh: p, life: 0.6 + Math.random()*0.4 });
+    }
+
+    // ---------- Animate ----------
+    function animate() {
+      renderer.setAnimationLoop(render);
+    }
+
+    function render() {
+      const dt = Math.min(clock.getDelta(), 0.05) * timeScale;
+
+      // Controller prev positions for throw velocity
+      [controller1, controller2].forEach(c => {
+        if (!c.userData.prevPos) c.userData.prevPos = new THREE.Vector3();
+        c.getWorldPosition(c.userData.prevPos);
+      });
+
+      // Flight (desktop + simple VR)
+      const session = renderer.xr.getSession();
+      if (session) {
+        // Very basic: hold trigger + move controllers or just constant upward bias for fun
+        // Better: use gamepad axes if available
+        for (const source of session.inputSources) {
+          if (source.gamepad && source.gamepad.axes.length >= 4) {
+            const x = source.gamepad.axes[2] || 0;
+            const y = source.gamepad.axes[3] || 0;
+            if (Math.abs(x) > 0.1 || Math.abs(y) > 0.1) {
+              const dir = new THREE.Vector3(x, 0, y).applyQuaternion(camera.quaternion);
+              velocity.addScaledVector(dir, flySpeed * 0.6 * dt);
+            }
+          }
+          // A button / primary for boost up
+          if (source.gamepad && source.gamepad.buttons[0] && source.gamepad.buttons[0].pressed) {
+            velocity.y += flySpeed * 0.8 * dt;
+          }
+        }
+      }
+
+      // Desktop WASD + Space/Shift
+      // (kept simple – main experience is VR)
+
+      // Apply velocity
+      playerRoot.position.addScaledVector(velocity, dt);
+      velocity.multiplyScalar(0.985); // drag
+
+      // Keep body under camera
+      if (renderer.xr.isPresenting) {
+        const camPos = camera.position.clone();
+        bodyGroup.position.set(0, -1.5, 0);
+        // Face roughly the direction of movement
+        if (velocity.length() > 2) {
+          const look = velocity.clone().normalize();
+          look.y = 0;
+          if (look.length() > 0.1) {
+            bodyGroup.lookAt(bodyGroup.position.clone().add(look));
+          }
+        }
+      }
+
+      // Cape flutter
+      if (cape) {
+        const flutter = Math.sin(performance.now() * 0.008) * 0.15 + velocity.length() * 0.002;
+        cape.rotation.x = 0.25 + flutter;
+        cape.rotation.z = Math.sin(performance.now() * 0.005) * 0.1;
+      }
+
+      // Atmosphere check (near Earth)
+      const distToEarthCenter = playerRoot.position.distanceTo(earth.position);
+      inAtmosphere = distToEarthCenter < 120;
+
+      // Sonic boom + fire
+      const speed = velocity.length();
+      if (speed > 55) { // ~ Mach 1-ish scaled
+        spawnSonicBoom(playerRoot.position.clone().add(new THREE.Vector3(0,1,0)));
+      }
+      if (inAtmosphere && speed > 25) {
+        spawnFireTrail(playerRoot.position.clone().add(new THREE.Vector3(
+          (Math.random()-0.5)*1.5, (Math.random()-0.5)*1.5, (Math.random()-0.5)*1.5
+        )));
+      }
+
+      // Update particles
+      for (let i = sonicParticles.length - 1; i >= 0; i--) {
+        const p = sonicParticles[i];
+        p.life -= dt;
+        const t = 1 - p.life / p.max;
+        p.mesh.scale.setScalar(1 + t * 18);
+        p.mesh.material.opacity = 0.7 * (1 - t);
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          sonicParticles.splice(i, 1);
+        }
+      }
+      for (let i = fireParticles.length - 1; i >= 0; i--) {
+        const p = fireParticles[i];
+        p.life -= dt;
+        p.mesh.material.opacity = Math.max(0, p.life);
+        p.mesh.position.y += dt * 2;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          fireParticles.splice(i, 1);
+        }
+      }
+
+      // Civilians physics
+      civilians.forEach(civ => {
+        if (civ.userData.grabbed) {
+          // follow nearest controller that grabbed it
+          for (const [ctrl, obj] of grabTargets) {
+            if (obj === civ) {
+              ctrl.getWorldPosition(tmpV);
+              civ.position.copy(civ.parent.worldToLocal(tmpV));
+            }
+          }
+          return;
+        }
+        if (!civ.userData.alive) return;
+        civ.userData.velocity.y -= 25 * dt; // gravity
+        civ.position.addScaledVector(civ.userData.velocity, dt);
+        civ.userData.velocity.multiplyScalar(0.98);
+        // floor
+        if (civ.position.y < 0.9) {
+          civ.position.y = 0.9;
+          civ.userData.velocity.y *= -0.3;
+          civ.userData.velocity.x *= 0.8;
+          civ.userData.velocity.z *= 0.8;
+        }
+      });
+
+      // Incursion planet
+      if (incursionPlanet) {
+        if (incursionPlanet.userData.velocity) {
+          incursionPlanet.position.addScaledVector(incursionPlanet.userData.velocity, dt);
+          // simple gravity toward Earth
+          const toEarth = earth.position.clone().sub(incursionPlanet.position).normalize();
+          incursionPlanet.userData.velocity.addScaledVector(toEarth, 6 * dt);
+        }
+        // If player is grabbing it, hold it
+        for (const [ctrl, obj] of grabTargets) {
+          if (obj === incursionPlanet) {
+            ctrl.getWorldPosition(tmpV);
+            // pull planet toward controller a bit
+            const pull = tmpV.clone().sub(incursionPlanet.position).multiplyScalar(0.4);
+            incursionPlanet.position.add(pull);
+            if (incursionPlanet.userData.velocity) {
+              incursionPlanet.userData.velocity.multiplyScalar(0.9);
+            }
+          }
+        }
+      }
+
+      // Ripped part cleanup (simple)
+      scene.children.forEach(c => {
+        if (c.userData && c.userData.life !== undefined) {
+          c.userData.life -= dt;
+          if (c.userData.velocity) c.position.addScaledVector(c.userData.velocity, dt);
+          if (c.userData.life <= 0) scene.remove(c);
+        }
+      });
+
+      renderer.render(scene, camera);
+    }
+  </script>
+</body>
+</html>
